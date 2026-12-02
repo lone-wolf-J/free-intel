@@ -1,10 +1,21 @@
-const { neon } = require("@neondatabase/serverless");
+const { Pool } = require("pg");
 
 const DATABASE_URL = process.argv[2] || process.env.POSTGRES_URL;
 if (!DATABASE_URL) { console.error("Usage: node migrate-dedup.cjs <DATABASE_URL>"); process.exit(1); }
 
 async function migrateDedup() {
-  const sql = neon(DATABASE_URL);
+  const pool = new Pool({ connectionString: DATABASE_URL, max: 1 });
+
+  // Tagged-template shim, same shape as the driver this script used to call.
+  async function sql(strings, ...values) {
+    let text = "";
+    for (let i = 0; i < strings.length; i++) {
+      text += strings[i];
+      if (i < values.length) text += `$${i + 1}`;
+    }
+    const result = await pool.query(text, values);
+    return result.rows;
+  }
   
   // Step 1: Find duplicates by normalized URL or slug
   console.log("Step 1: Finding duplicates by slug prefix (before last hyphen-segment)...");
@@ -74,6 +85,7 @@ async function migrateDedup() {
   
   console.log(`\nDone! Merged ${mergeCount} duplicate entries across ${skipCount} groups.`);
   console.log(`Remaining resources: ${allRows.length - mergeCount}`);
+  await pool.end();
 }
 
 migrateDedup().catch(console.error);
