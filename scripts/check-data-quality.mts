@@ -1,5 +1,10 @@
-import { neon } from '@neondatabase/serverless';
-const sql = neon('postgresql://neondb_owner:npg_Sd3Q5YBvbXhA@ep-rough-hat-axmc6d3z-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require');
+import { sql } from "../api/db.js";
+
+try { process.loadEnvFile(); } catch {}
+if (!process.env.POSTGRES_URL) {
+  console.error("POSTGRES_URL is required");
+  process.exit(1);
+}
 
 // Check what resource_type values exist
 const types = await sql`SELECT resource_type, COUNT(*) as n FROM resources GROUP BY resource_type ORDER BY n DESC`;

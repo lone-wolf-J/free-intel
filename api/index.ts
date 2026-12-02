@@ -1,11 +1,10 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { neon } from "@neondatabase/serverless";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const bcrypt: typeof import("bcryptjs") = require("bcryptjs");
 
-const sql = neon(process.env.POSTGRES_URL!);
+import { sql } from "./db.js";
 
 // ─── JWT HELPERS (Web Crypto) ───
 const JWT_SECRET = new TextEncoder().encode(process.env.JWT_SECRET || "fallback-dev-secret-change-me");

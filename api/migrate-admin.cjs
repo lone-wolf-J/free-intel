@@ -1,5 +1,22 @@
-const { neon } = require("@neondatabase/serverless");
-const sql = neon(process.env.POSTGRES_URL || "postgresql://neondb_owner:npg_Sd3Q5YBvbXhA@ep-rough-hat-axmc6d3z-pooler.c-4.us-east-2.aws.neon.tech/neondb?sslmode=require");
+﻿const { Pool } = require("pg");
+
+if (!process.env.POSTGRES_URL) {
+  console.error("POSTGRES_URL is required");
+  process.exit(1);
+}
+
+const pool = new Pool({ connectionString: process.env.POSTGRES_URL, max: 1 });
+
+/** Tagged-template shim, same shape as the Neon driver this used to call. */
+async function sql(strings, ...values) {
+  let text = "";
+  for (let i = 0; i < strings.length; i++) {
+    text += strings[i];
+    if (i < values.length) text += `$${i + 1}`;
+  }
+  const result = await pool.query(text, values);
+  return result.rows;
+}
 
 (async () => {
   await sql`CREATE TABLE IF NOT EXISTS admin_users (
@@ -17,4 +34,5 @@ const sql = neon(process.env.POSTGRES_URL || "postgresql://neondb_owner:npg_Sd3Q
 
   const rows = await sql`SELECT id, username, created_at FROM admin_users`;
   console.log("Users:", JSON.stringify(rows));
+  await pool.end();
 })().catch(e => { console.error(e); process.exit(1); });

@@ -1,8 +1,42 @@
-import { neon } from "@neondatabase/serverless";
+import { Pool } from "pg";
 
-const sql = neon(process.env.POSTGRES_URL!);
+/**
+ * Postgres access for the API.
+ *
+ * Runs on Supabase (plain Postgres over TCP) instead of Neon's HTTP driver.
+ * `sql` keeps the tagged-template shape the routes already use, so query code
+ * is unchanged: sql`SELECT ... ${value}` resolves to an array of rows.
+ *
+ * The pool is cached on globalThis so serverless invocations that reuse a
+ * warm instance reuse connections instead of opening one pool per request.
+ */
 
-export { sql };
+const globalForPool = globalThis as unknown as { __freeIntelPool?: Pool };
+
+const pool: Pool =
+  globalForPool.__freeIntelPool ??
+  new Pool({
+    connectionString: process.env.POSTGRES_URL,
+    max: Number(process.env.PG_POOL_MAX || 2),
+    idleTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 15_000,
+    allowExitOnIdle: true,
+  });
+
+globalForPool.__freeIntelPool = pool;
+
+export async function sql(
+  strings: TemplateStringsArray,
+  ...values: unknown[]
+): Promise<any[]> {
+  let text = "";
+  for (let i = 0; i < strings.length; i++) {
+    text += strings[i];
+    if (i < values.length) text += `$${i + 1}`;
+  }
+  const result = await pool.query(text, values as any[]);
+  return result.rows;
+}
 
 export async function ensureSchema() {
   await sql`CREATE TABLE IF NOT EXISTS resources (
