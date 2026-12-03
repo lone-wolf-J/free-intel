@@ -17,7 +17,7 @@ jobs:
     steps:
       - name: Trigger scan endpoint
         env:
-          TARGET: ${{ secrets.INTEL_API_URL }}
+          TARGET: ${{ secrets.INTEL_API_URL || 'https://free-intel.vercel.app' }}
           SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           CODE=$(curl -s -o /tmp/resp.json -w "%{http_code}" -X POST \
